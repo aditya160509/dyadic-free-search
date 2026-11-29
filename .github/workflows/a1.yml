@@ -1,0 +1,41 @@
+name: Engine A1 (arc swaps + one crossing pair), exhaustive
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: orders
+        default: '30 34'
+  push:
+    branches: [main]
+    paths: ['pass37_engineA1.c', '.github/workflows/a1.yml']
+jobs:
+  a1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: gcc -O3 -march=native -o fast pass37_engineA1.c
+      - name: run tasks (m, p1) assigned round-robin to this job, 4 at a time
+        run: |
+          for n in ${{ github.event.inputs.n || '30 34' }}; do
+          t=0; : > tasks
+          for m in $(seq 2 $((n/2))); do for p1 in $(seq 2 $((n-1))); do
+            if [ $((t % 20)) -eq ${{ matrix.job }} ]; then echo "$m $p1" >> tasks; fi; t=$((t+1)); done; done
+          cat tasks | xargs -P 4 -L 1 sh -c './fast '"$n"' 0 $0 $1 > out_'"$n"'_$0_$1.txt'
+          done
+          cat out_*.txt | grep -v '^n=' > fails.txt || true
+          awk '/^n=/{for(i=2;i<=NF;i++){split($i,a,"=");s[$1" "a[1]]+=a[2]}} END{for(k in s)print k"="s[k]}' out_*.txt | sort | tee summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a1_job${{ matrix.job }}
+          path: |
+            summary.txt
+            fails.txt
+            out_*.txt
