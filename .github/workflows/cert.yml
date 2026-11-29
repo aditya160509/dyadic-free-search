@@ -1,0 +1,64 @@
+name: voltage certificates (Theorem 38.1 extension), sharded
+on:
+  workflow_dispatch:
+    inputs:
+      ps:
+        description: residue counts P, done in order in every shard
+        default: '11 12'
+  push:
+    branches: [main]
+    paths: ['cert/**', '.github/workflows/cert.yml']
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install sympy
+      - name: generate (each P written before starting the next)
+        working-directory: cert
+        run: |
+          for P in ${{ github.event.inputs.ps || '11 12' }}; do
+            timeout 160m python3 pass38_voltage_batch.py $P --shards 16 --shard ${{ matrix.shard }} --cap 1000000 > gen_P${P}_shard${{ matrix.shard }}.log 2>&1 \
+              && echo "P=$P shard done" || echo "P=$P shard FAILED or timed out: $(tail -2 gen_P${P}_shard${{ matrix.shard }}.log)"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard${{ matrix.shard }}
+          path: cert/*.jsonl
+  merge:
+    needs: shard
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install sympy
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: merge, verify (Astra's verifier), then independent verifier
+        working-directory: cert
+        run: |
+          set +e; set -o pipefail
+          cp ../parts/*/*.jsonl . 2>/dev/null
+          for P in ${{ github.event.inputs.ps || '11 12' }}; do
+            n=$(ls pass38_voltage_ind_cert_P${P}_shard*of16.jsonl 2>/dev/null | wc -l)
+            echo "P=$P: $n of 16 shard files"
+            if [ "$n" = 16 ] && python3 pass38_voltage_batch.py $P --shards 16 --merge | tee -a summary.txt; then
+              python3 pass39_verify_voltage.py $P | tee -a summary.txt
+            else echo "P=$P: INCOMPLETE" | tee -a summary.txt; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: certificates
+          path: |
+            cert/summary.txt
+            cert/pass38_voltage_ind_cert_P*.json
