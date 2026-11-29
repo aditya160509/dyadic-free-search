@@ -1,0 +1,42 @@
+name: question 6.1 (run-simple dyadic cycles), exhaustive
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: order
+        default: '34'
+  push:
+    branches: [main]
+    paths: ['pass34_fast.c', '.github/workflows/q61.yml']
+jobs:
+  q61:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        job: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: gcc -O3 -march=native -o fast pass34_fast.c
+      - name: run tasks (m, p1) assigned round-robin to this job, 4 at a time
+        run: |
+          n=${{ github.event.inputs.n || '34' }}
+          # tasks: every (m, p1) with 2 <= m <= n/2 and 2 <= p1 <= n-1; empty branches finish instantly
+          t=0; : > tasks
+          for m in $(seq 2 $((n/2))); do for p1 in $(seq 2 $((n-1))); do
+            if [ $((t % 20)) -eq ${{ matrix.job }} ]; then echo "$m $p1" >> tasks; fi; t=$((t+1)); done; done
+          wc -l < tasks
+          cat tasks | xargs -P 4 -L 1 sh -c './fast '"$n"' 50 $0 $1 > out_$0_$1.txt'
+          cat out_*.txt | grep -v '^n=' > misses.txt || true
+          awk '/^n=/{split($2,a,"=");o+=a[2];split($4,b,"=");m+=b[2];split($5,c,"=");z+=c[2]} END{print "job orbits="o" misses="m" no_dyadic="z}' out_*.txt | tee summary.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: q61_job${{ matrix.job }}
+          path: |
+            summary.txt
+            misses.txt
+            out_*.txt

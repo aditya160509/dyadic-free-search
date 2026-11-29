@@ -1,8 +1,6 @@
 name: dyadic-free search (run 3, fast.c, circumference > 32)
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 jobs:
   search:
     runs-on: ubuntu-latest
