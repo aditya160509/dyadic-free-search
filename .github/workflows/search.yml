@@ -1,4 +1,4 @@
-name: dyadic-free search
+name: dyadic-free search (run 2, circumference > 32)
 on:
   workflow_dispatch:
   push:
@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       max-parallel: 20
       matrix:
-        n: [32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 44]
-        k: [0, 1, 2]
+        n: [34, 35, 36, 37, 38, 39, 40, 42, 44, 46]
+        k: [0, 1]
     steps:
       - uses: actions/checkout@v4
       - name: build
@@ -20,10 +20,10 @@ jobs:
       - name: search (4 seeds in parallel)
         run: |
           n=${{ matrix.n }}; k=${{ matrix.k }}
-          # deficit must have the parity of n: k picks the 1st/2nd/3rd smallest allowed (3,4 | 5,6 | 7,8)
-          if [ $((n % 2)) -eq 0 ]; then d=$((4 + 2*k)); else d=$((3 + 2*k)); fi
+          # deficit has the parity of n: even n -> 6 or 8, odd n -> 5 or 7
+          if [ $((n % 2)) -eq 0 ]; then d=$((6 + 2*k)); else d=$((5 + 2*k)); fi
           echo "D=$d" >> $GITHUB_ENV
-          for s in 1 2 3 4; do (timeout 320m ./anneal32 $n $d 80000 $((n*1000 + d*10 + s)) > hits_$s.g6 2> log_$s.txt || true) & done; wait
+          for s in 1 2 3 4; do (timeout 335m ./anneal32 $n $d 80000 $((n*1000 + d*10 + s)) > hits_$s.g6 2> log_$s.txt || true) & done; wait
           cat hits_*.g6 | sort -u > hits.g6; cat log_*.txt
           echo "hits: $(wc -l < hits.g6)"
           if [ -s hits.g6 ]; then ./verify64 < hits.g6; fi

@@ -1,4 +1,5 @@
-/* Pass 32 32-cycle barrier test (n up to 63): as pass32_anneal.c, plus a 32-cycle check.
+/* With REQLONG (default 1) an accepted graph must also have a cycle of length >= 33.
+   Pass 32 32-cycle barrier test (n up to 63): as pass32_anneal.c, plus a 32-cycle check.
    Energy adds 20 if a 32-cycle exists, checked only when the 4/8/16 part is 0.
    Pass 32 scaling test: simulated annealing over 2-connected graphs with a fixed degree
    sequence (d vertices of degree 2, n-d of degree 3, n <= 31), using double-edge swaps.
@@ -10,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifndef REQLONG
+#define REQLONG 1
+#endif
 static int n, d, deg[64], adj[64][3], s0, onpath[64], dist0[64], found32; static long cnt;
 static void dfs(int v, int len) {
     for (int i = 0; i < deg[v]; i++) { int w = adj[v][i];
@@ -40,9 +44,21 @@ static int has32(void) { found32 = 0; memset(onpath, 0, sizeof onpath);
             if (w >= s0 && dist0[w] == 99) { dist0[w] = dist0[u] + 1; q[t++] = w; } } }
         onpath[s0] = 1; dfs32(s0, 0); onpath[s0] = 0; }
     return found32; }
+static int foundlong;
+static void dfslong(int v, int len) {   /* any cycle of length >= 33 through s0 (s0 minimal) */
+    if (foundlong) return;
+    for (int i = 0; i < deg[v]; i++) { int w = adj[v][i];
+        if (w == s0 && len >= 32) { foundlong = 1; return; }
+        if (w <= s0 || onpath[w]) continue;
+        onpath[w] = 1; dfslong(w, len + 1); onpath[w] = 0; if (foundlong) return; } }
+static int haslong(void) { foundlong = 0; memset(onpath, 0, sizeof onpath);
+    for (s0 = 0; s0 < n && !foundlong; s0++) { onpath[s0] = 1; dfslong(s0, 0); onpath[s0] = 0; }
+    return foundlong; }
 static long energy(void) { cnt = 0; memset(onpath, 0, sizeof onpath);
     for (s0 = 0; s0 < n; s0++) { onpath[s0] = 1; dfs(s0, 0); onpath[s0] = 0; }
-    long E = cnt + (biconn() ? 0 : 50); if (E == 0 && n >= 32 && has32()) E = 20; return E; }
+    long E = cnt + (biconn() ? 0 : 50); if (E == 0 && n >= 32 && has32()) E = 20;
+    if (E == 0 && REQLONG && !haslong()) E = 10;  /* require circumference >= 33 */
+    return E; }
 static int has(int a, int b) { for (int i = 0; i < deg[a]; i++) if (adj[a][i] == b) return 1; return 0; }
 static void rep(int a, int o, int nw) { for (int i = 0; i < deg[a]; i++) if (adj[a][i] == o) { adj[a][i] = nw; return; } }
 static void g6(void) { char s[400]; int k = 0, x = 0, p = 1; s[0] = n + 63;
