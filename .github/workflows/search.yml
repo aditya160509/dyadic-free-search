@@ -1,4 +1,4 @@
-name: dyadic-free search (run 2, circumference > 32)
+name: dyadic-free search (run 3, fast.c, circumference > 32)
 on:
   workflow_dispatch:
   push:
@@ -16,14 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: build
-        run: gcc -O3 -o anneal32 anneal32.c -lm && gcc -O3 -o verify64 verify64.c
+        run: gcc -O3 -march=native -o fast fast.c -lm && gcc -O3 -o verify64 verify64.c
       - name: search (4 seeds in parallel)
         run: |
           n=${{ matrix.n }}; k=${{ matrix.k }}
           # deficit has the parity of n: even n -> 6 or 8, odd n -> 5 or 7
           if [ $((n % 2)) -eq 0 ]; then d=$((6 + 2*k)); else d=$((5 + 2*k)); fi
           echo "D=$d" >> $GITHUB_ENV
-          for s in 1 2 3 4; do (timeout 335m ./anneal32 $n $d 80000 $((n*1000 + d*10 + s)) > hits_$s.g6 2> log_$s.txt || true) & done; wait
+          for s in 1 2 3 4; do (timeout 335m ./fast $n $d 80000 $((n*1000 + d*10 + s)) 5 > hits_$s.g6 2> log_$s.txt || true) & done; wait
           cat hits_*.g6 | sort -u > hits.g6; cat log_*.txt
           echo "hits: $(wc -l < hits.g6)"
           if [ -s hits.g6 ]; then ./verify64 < hits.g6; fi
