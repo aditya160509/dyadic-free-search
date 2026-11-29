@@ -1,0 +1,36 @@
+name: dyadic-free search
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        n: [32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 44]
+        k: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: gcc -O3 -o anneal32 anneal32.c -lm && gcc -O3 -o verify64 verify64.c
+      - name: search (4 seeds in parallel)
+        run: |
+          n=${{ matrix.n }}; k=${{ matrix.k }}
+          # deficit must have the parity of n: k picks the 1st/2nd/3rd smallest allowed (3,4 | 5,6 | 7,8)
+          if [ $((n % 2)) -eq 0 ]; then d=$((4 + 2*k)); else d=$((3 + 2*k)); fi
+          echo "D=$d" >> $GITHUB_ENV
+          for s in 1 2 3 4; do (timeout 320m ./anneal32 $n $d 80000 $((n*1000 + d*10 + s)) > hits_$s.g6 2> log_$s.txt || true) & done; wait
+          cat hits_*.g6 | sort -u > hits.g6; cat log_*.txt
+          echo "hits: $(wc -l < hits.g6)"
+          if [ -s hits.g6 ]; then ./verify64 < hits.g6; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n${{ matrix.n }}_d${{ env.D }}
+          path: |
+            hits.g6
+            log_*.txt
