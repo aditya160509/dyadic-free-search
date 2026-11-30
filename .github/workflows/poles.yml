@@ -1,0 +1,32 @@
+name: dyadic-free poles (51K)
+on:
+  workflow_dispatch:
+    inputs:
+      orders: {description: 'JSON list of orders, e.g. [22,23,24]', required: true}
+      mod:    {description: 'shards per order (orders x mod <= 256)', required: true, default: '32'}
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs: {res: '${{ steps.r.outputs.res }}'}
+    steps:
+      - id: r
+        run: echo "res=$(python3 -c 'import json;print(json.dumps(list(range(${{ github.event.inputs.mod }}))))')" >> $GITHUB_OUTPUT
+  shard:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        n: ${{ fromJSON(github.event.inputs.orders) }}
+        res: ${{ fromJSON(needs.setup.outputs.res) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash poles/build.sh
+      - name: generate
+        run: |
+          n=${{ matrix.n }}; e=$(( (3*n - (n%2==1?3:2)) / 2 ))
+          ( time ./gengp -cf -d2 -D3 $n $e:$e ${{ matrix.res }}/${{ github.event.inputs.mod }} > out_${n}_${{ matrix.res }}.g6 ) 2> log_${n}_${{ matrix.res }}.txt
+          echo "n=$n res=${{ matrix.res }} survivors=$(wc -l < out_${n}_${{ matrix.res }}.g6)" | tee -a log_${n}_${{ matrix.res }}.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: 'p_${{ matrix.n }}_${{ matrix.res }}', path: '*_${{ matrix.n }}_${{ matrix.res }}.*'}
