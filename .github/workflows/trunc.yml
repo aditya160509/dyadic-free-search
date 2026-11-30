@@ -1,0 +1,31 @@
+name: H31 truncation search (51K)
+on:
+  workflow_dispatch:
+    inputs:
+      base: {description: 'base order (16 -> k=8, 18 -> k=7)', required: true, default: '16'}
+      mod:  {description: 'shards', required: true, default: '32'}
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs: {res: '${{ steps.r.outputs.res }}'}
+    steps:
+      - id: r
+        run: echo "res=$(python3 -c 'import json;print(json.dumps(list(range(${{ github.event.inputs.mod }}))))')" >> $GITHUB_OUTPUT
+  shard:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy: {fail-fast: false, matrix: {res: '${{ fromJSON(needs.setup.outputs.res) }}'}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get -qq install -y nauty python3-numpy >/dev/null
+      - name: controls (H15 from bases 8 and 10 must appear)
+        working-directory: trunc
+        run: |
+          python3 run.py 8 4 0 1 | tee c8.txt; grep -q 'hits=2' c8.txt
+          python3 run.py 10 3 0 1 | tee c10.txt; grep -q 'hits=6' c10.txt
+      - name: search
+        working-directory: trunc
+        run: python3 run.py ${{ github.event.inputs.base }} $(( 16 - ${{ github.event.inputs.base }} / 2 )) ${{ matrix.res }} ${{ github.event.inputs.mod }}
+      - uses: actions/upload-artifact@v4
+        with: {name: 'trunc_${{ matrix.res }}', path: 'trunc/hits_*.txt'}
