@@ -1,0 +1,45 @@
+name: hunt (blow-up counterexample search, exact all-scale check)
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: CPU seconds per process
+        default: "19800"
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        N: [10, 12, 14, 16, 18]
+        prof: [small, medium, large, mixed]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: gcc -O3 -march=native -o hunt hunt.c -lm && sudo apt-get install -y pypy3 python3-networkx >/dev/null 2>&1 || true
+      - name: hunt (one process per core)
+        run: |
+          case "${{ matrix.prof }}" in
+            small)  S=1,3,5,7,9 ;;
+            medium) S=7,9,11,13,15 ;;
+            large)  S=13,15,17,19,21,23 ;;
+            mixed)  S=1,3,7,9,15,21 ;;
+          esac
+          C=$(nproc)
+          for s in $(seq 1 $C); do (./hunt ${{ matrix.N }} $S $((${{ matrix.N }}*1000+s*17+${#S})) ${{ github.event.inputs.seconds }} 8 > hits_$s.txt 2> log_$s.txt || true) & done; wait
+          cat hits_*.txt > hits.txt; grep -h DONE log_*.txt; grep -h BEST log_*.txt | sort -t= -k2 -n | head -3
+          echo "hits: $(grep -c HIT hits.txt)"
+      - name: verify hits independently
+        if: always()
+        run: |
+          if grep -q HIT hits.txt; then python3 -m pip install networkx >/dev/null 2>&1; python3 -I verify_hunt.py hits.txt | tee verify.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunt_N${{ matrix.N }}_${{ matrix.prof }}
+          path: |
+            hits.txt
+            log_*.txt
+            verify.txt
