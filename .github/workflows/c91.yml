@@ -1,0 +1,35 @@
+name: c91 four-pole census (dyadic-free, 4 ports, two oracles)
+on:
+  workflow_dispatch:
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [22, 24]
+        oracle: [enum64p4, sym64p4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: g++ -O3 -march=native -std=c++17 -o oracle c91/${{ matrix.oracle }}.cpp
+      - name: enumerate
+        run: |
+          set +e
+          timeout 20400 ./oracle ${{ matrix.n }} 4 > poles${{ matrix.n }}.txt 2> err.txt
+          echo "exit=$?" >> err.txt; cat err.txt; wc -l poles${{ matrix.n }}.txt
+      - name: irreducibility + linkage gcd audit
+        if: matrix.oracle == 'enum64p4'
+        run: |
+          pip install networkx >/dev/null 2>&1
+          timeout 1800 python3 -I c91/fourpoles.py poles${{ matrix.n }}.txt > audit.txt 2>&1 || true
+          tail -20 audit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c91_n${{ matrix.n }}_${{ matrix.oracle }}
+          path: |
+            poles*.txt
+            err.txt
+            audit.txt
