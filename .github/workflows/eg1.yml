@@ -1,0 +1,37 @@
+name: eg1 finite base (G-v / G-e dyadic-free, C4/C8-pruned geng)
+on:
+  workflow_dispatch:
+    inputs:
+      orders:
+        description: 'JSON list of cubic orders'
+        default: '[24, 26, 28]'
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        G: ${{ fromJSON(github.event.inputs.orders) }}
+        c: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build pruned geng + filter
+        run: |
+          curl -sSL -o nauty.tar.gz https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_8_9.tar.gz
+          tar xzf nauty.tar.gz && cd nauty2_8_9 && ./configure >/dev/null && make geng >/dev/null && cd ..
+          N=nauty2_8_9
+          cc -O3 -march=native -I$N -DMAXN=WORDSIZE -DWORDSIZE=32 -DPRUNE=prune48 -o geng48 $N/geng.c eg1/prune48.c $N/gtoolsW.o $N/nautyW1.o $N/nautilW1.o $N/naugraphW1.o $N/schreier.o $N/naurng.o
+          g++ -O2 -std=c++17 -o filt eg1/filt.cpp
+          ./geng48 -c -q -d2 -D3 15 21:21 | ./filt   # self-check: must print the n=16 failure
+      - name: run 4 slices of 64
+        run: |
+          for k in 0 1 2 3; do (timeout 20400 bash eg1/run_slice.sh ${{ matrix.G }} $(( ${{ matrix.c }}*4 + k )) 64) & done; wait
+          cat log_*.txt; cat out_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eg1_G${{ matrix.G }}_c${{ matrix.c }}
+          path: |
+            out_*.txt
+            log_*.txt
