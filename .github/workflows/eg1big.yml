@@ -1,0 +1,45 @@
+name: eg1big (one order, one case, mod-sliced; 4 slices per job)
+on:
+  workflow_dispatch:
+    inputs:
+      order: {description: 'cubic order G', default: '30'}
+      cases: {description: 'V, E or VE', default: 'VE'}
+      mod:   {description: 'number of slices (multiple of 4, <= 1024)', default: '256'}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      cs: ${{ steps.p.outputs.cs }}
+    steps:
+      - id: p
+        run: echo "cs=$(python3 -c 'import json;print(json.dumps(list(range(${{ github.event.inputs.mod }}//4))))')" >> $GITHUB_OUTPUT
+  slice:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        c: ${{ fromJSON(needs.plan.outputs.cs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: build pruned geng + filter
+        run: |
+          curl -sSL -o nauty.tar.gz https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_8_9.tar.gz
+          tar xzf nauty.tar.gz && cd nauty2_8_9 && ./configure >/dev/null && make geng >/dev/null && cd ..
+          N=nauty2_8_9
+          cc -O3 -march=native -I$N -DMAXN=WORDSIZE -DWORDSIZE=32 -DPRUNE=prune48 -o geng48 $N/geng.c eg1/prune48.c $N/gtoolsW.o $N/nautyW1.o $N/nautilW1.o $N/naugraphW1.o $N/schreier.o $N/naurng.o
+          g++ -O2 -std=c++17 -o filt eg1/filt.cpp
+          ./geng48 -c -q -d2 -D3 15 21:21 | ./filt
+      - name: run 4 slices
+        run: |
+          for k in 0 1 2 3; do (timeout 21000 bash eg1/run_slice.sh ${{ github.event.inputs.order }} $(( ${{ matrix.c }}*4 + k )) ${{ github.event.inputs.mod }} ${{ github.event.inputs.cases }}) & done; wait
+          cat log_*.txt; cat out_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eg1big_G${{ github.event.inputs.order }}_${{ github.event.inputs.cases }}_c${{ matrix.c }}
+          path: |
+            out_*.txt
+            log_*.txt
