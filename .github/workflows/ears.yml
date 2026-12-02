@@ -1,0 +1,33 @@
+name: Ear-dense cycles EDC* (C139)
+on:
+  workflow_dispatch:
+    inputs:
+      orders:
+        default: '[22, 24]'
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        n: ${{ fromJSON(github.event.inputs.orders) }}
+        c: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          curl -sSL -o nauty.tar.gz https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_8_9.tar.gz
+          tar xzf nauty.tar.gz && cd nauty2_8_9 && ./configure >/dev/null && make geng >/dev/null && cd ..
+          g++ -O2 -std=c++17 -o earsx ears/ears.cpp
+      - name: run 4 slices of 64
+        run: |
+          for k in 0 1 2 3; do (./nauty2_8_9/geng -q -c -d3 -D3 -tf ${{ matrix.n }} $(( ${{ matrix.c }}*4 + k ))/64 | ./earsx > out_$k.txt 2> unc_$k.txt) & done; wait
+          cat out_*.txt; cat unc_*.txt | head -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ears_n${{ matrix.n }}_c${{ matrix.c }}
+          path: |
+            out_*.txt
+            unc_*.txt
