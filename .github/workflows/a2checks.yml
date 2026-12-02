@@ -1,0 +1,34 @@
+name: A2 checks (C143 census + C145 hub EDC)
+on:
+  workflow_dispatch:
+jobs:
+  slice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ['census16','census17','census18','b4ears18']
+        c: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          curl -sSL -o nauty.tar.gz https://users.cecs.anu.edu.au/~bdm/nauty/nauty2_8_9.tar.gz
+          tar xzf nauty.tar.gz && cd nauty2_8_9 && ./configure >/dev/null && make geng >/dev/null && cd ..
+          g++ -O2 -std=c++17 -DMAXD2=3 -o census ears/defcensus.cpp
+          g++ -O2 -std=c++17 -o earsHub ears/earsHub.cpp
+      - name: run 4 slices of 64
+        run: |
+          J=${{ matrix.job }}
+          for k in 0 1 2 3; do r=$(( ${{ matrix.c }}*4 + k )); (
+            if [[ $J == census* ]]; then n=${J#census}; e=$(( (3*n-2)/2 )); ./nauty2_8_9/geng -q -c -f -d2 -D6 $n $e:999 $r/64 | ./census > out_$k.txt 2> err_$k.txt
+            else ./nauty2_8_9/geng -q -c -d3 -D6 -f 18 $r/64 | python3 ears/b4filter.py | ./earsHub > out_$k.txt 2> err_$k.txt; fi ) & done; wait
+          cat out_*.txt | tail -20; cat err_*.txt | grep -v UNCERT | tail -5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a2_${{ matrix.job }}_c${{ matrix.c }}
+          path: |
+            out_*.txt
+            err_*.txt
