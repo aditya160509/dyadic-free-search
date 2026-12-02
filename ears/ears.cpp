@@ -17,7 +17,7 @@ void evalZ(){ int L=cyc.size(); for(int i=0;i<n;i++) onZ[i]=0; for(int v:cyc) on
   for(int rot=0;rot<2;rot++){ // two parities of starting edge
   vector<bool> blk(n,false); for(int v:cyc) blk[v]=true; vector<int> d; vector<bool> usedZ(L,false);
   for(int i=rot;i<L;i++){ int j=(i+1)%L; if(usedZ[i]||usedZ[j]) continue; int x=cyc[i],y=cyc[j],a=off(x),b=off(y); if(a<0||b<0||a==b||blk[a]||blk[b]) continue;
-    vector<int> p; blk[a]=blk[b]=false; int len=bfs(a,b,blk,p); if(len<0){continue;} for(int v:p) blk[v]=true; d.push_back(len+2); usedZ[i]=usedZ[j]=true; }
+    vector<int> p; blk[a]=blk[b]=false; int len=bfs(a,b,blk,p); if(len<0){continue;} for(int v:p) blk[v]=true; d.push_back(len+1); usedZ[i]=usedZ[j]=true; }
   int S=0; bitset<512> ss; ss[0]=1; for(int x:d){S+=x;ss|=ss<<x;} double R=(double)S/L; bestR=max(bestR,R); if(L>=10 && R>=1) bestD=max(bestD,(double)d.size()/L);
   if(!cert) for(int t=0;t<512;t++) if(ss[t]&&isPow2(L+t)&&t>0){cert=true;break;} }
 }
