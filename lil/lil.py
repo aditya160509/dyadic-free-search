@@ -11,7 +11,7 @@ def has_wide(C):
     for a in C:
         b = a
         while b + st in S: b += st
-        if b >= 2 * a: return True
+        if b >= 2 * a and (st == 1 or a % 2 == 0): return True
     return False
 tot = some = every = 0
 for line in sys.stdin:
