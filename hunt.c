@@ -1,4 +1,4 @@
-/* hunt.c — Erdős #64 counterexample hunt in the gadget-blow-up space.
+/* hunt.c — counterexample hunt in the gadget-blow-up space.
  *
  * Physical graph = cells (3-port gadgets: ports have degree 2 inside the cell, all other
  * vertices degree 3) placed on the vertices of a simple cubic base graph B; each base edge
