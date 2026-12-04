@@ -1,6 +1,9 @@
 name: D1 collar certificate rerun (cC234, independent, CHECK=1)
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["M1 joint 2+4-rung adversary (C234)"]
+    types: [completed]
 jobs:
   collar:
     runs-on: ubuntu-latest

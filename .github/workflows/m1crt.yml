@@ -1,6 +1,9 @@
 name: M1 joint adversary from CRT-like starts (C234)
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["D1 collar certificate rerun (cC234, independent, CHECK=1)"]
+    types: [completed]
 jobs:
   adv:
     runs-on: ubuntu-latest
