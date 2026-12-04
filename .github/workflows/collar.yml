@@ -1,0 +1,27 @@
+name: D1 collar certificate rerun (cC234, independent, CHECK=1)
+on:
+  workflow_dispatch:
+jobs:
+  collar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [4, 5]
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: g++ -O2 -std=c++17 -o col collar/cC234_collar.cpp
+      - name: run [5,9] with internal checks, big node limit
+        run: |
+          SHARD=${{ matrix.shard }} NSHARD=20 CHECK=1 timeout 19800 ./col ${{ matrix.n }} 5 9 500000000 > out.txt 2> err.txt || true
+          tail -3 out.txt; cat err.txt | tail -5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: collar_n${{ matrix.n }}_shard${{ matrix.shard }}
+          path: |
+            out.txt
+            err.txt

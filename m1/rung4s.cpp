@@ -36,6 +36,9 @@ long long total(long long &c2,long long &c4){c2=c4=0;for(int i=0;i<n;i++)for(int
   for(int k=j+1;k<n;k++)for(int l=k+1;l<n;l++)c4+=quad(i,j,k,l);} return W2*c2+c4;}
 int main(int argc,char**argv){ n=atoi(argv[1]); long long iters=atoll(argv[2]); unsigned seed=atoi(argv[3]); W2=atoll(argv[4]);
  mt19937 R(seed); S=getenv("SITES")?atoi(getenv("SITES")):0; {vector<int> mark(n,0); for(int t=0;t<S;t++) mark[(long long)t*n/S]=1; pre.assign(n+1,0); for(int x=0;x<n;x++) pre[x+1]=pre[x]+mark[x];} S=pre[n]; fprintf(stderr,"sites=%d\n",S); pi.resize(n); iota(pi.begin(),pi.end(),0); shuffle(pi.begin(),pi.end(),R);
+ if(getenv("INIT")){ // CRT-like start: pi(i)=a*i mod n with a*a==1 mod n, a!=+-1 (falls back to any unit a)
+  int a=0; for(int c=2;c<n-1&&!a;c++) if(1LL*c*c%n==1) a=c; for(int c=2;c<n-1&&!a;c++) if(std::gcd(c,n)==1) a=c;
+  for(int i=0;i<n;i++) pi[i]=(int)(1LL*a*i%n); fprintf(stderr,"init a=%d\n",a); }
  long long c2,c4; long long s=total(c2,c4);
  time_t T0=time(0); double TL=getenv("TL")?atof(getenv("TL")):100;
  for(long long it=0;it<iters && s>0 && difftime(time(0),T0)<TL;it++){ int a=R()%n,b=R()%n; if(a==b)continue;

@@ -1,0 +1,28 @@
+name: M1 joint adversary from CRT-like starts (C234)
+on:
+  workflow_dispatch:
+jobs:
+  adv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [63, 105, 135, 165]
+        sites: [0, 4]
+        seed: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: g++ -O2 -std=c++17 -o adv m1/rung4s.cpp
+      - name: run (5 h, CRT start)
+        run: |
+          INIT=1 SITES=${{ matrix.sites }} TL=18000 PRINT=1 ./adv ${{ matrix.n }} 100000000000 ${{ matrix.seed }} 200 > out.txt 2> err.txt || true
+          cat out.txt err.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m1crt_n${{ matrix.n }}_s${{ matrix.sites }}_seed${{ matrix.seed }}
+          path: |
+            out.txt
+            err.txt
